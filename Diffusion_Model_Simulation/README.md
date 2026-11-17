@@ -26,3 +26,9 @@ $$
 | Boundary condition | Dirichlet, u = exact solution on all edges (changes with time) |
 | Time | T = 2.0, 100 steps (dt = 0.02) |
 | Time scheme | Backward Euler (implicit) |
+
+## Results
+
+The animation shows the concentration spreading out from the center from t = 0 to t = 2.
+
+![Diffusion of a Gaussian blob](results/diffusion.gif)

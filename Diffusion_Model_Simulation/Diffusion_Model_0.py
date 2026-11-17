@@ -12,18 +12,19 @@ os.makedirs("results", exist_ok=True)
 
 # parameters
 D = 0.01           # diffusion coefficient
-T = 2.0            # final time
+T = 1.0            # final time
 num_steps = 100
 dt = T / num_steps
-nx = ny = 64       # mesh resolution
+nx = ny = 100       # mesh resolution
 sigma0 = 0.05      # initial width of the Gaussian at the center
+A = 10.0           # initial peak concentration
 
 mesh = UnitSquareMesh(nx, ny)
 V = FunctionSpace(mesh, "P", 1)
 
 # initial condition: Gaussian with peak 1 and width sigma0 at the center
-u_0 = Expression("exp(-(pow(x[0]-0.5,2) + pow(x[1]-0.5,2)) / (2*s0*s0))",
-                 degree=4, s0=sigma0)
+u_0 = Expression("A*exp(-(pow(x[0]-0.5,2) + pow(x[1]-0.5,2)) / (2*s0*s0))",
+                 degree=4, s0=sigma0, A=A)
 u_n = interpolate(u_0, V)
 
 # boundary condition: u = 0 on all walls
@@ -51,7 +52,7 @@ Sy = np.sin(np.pi * np.outer(xy_e[:, 1], k))
 u_e = Function(V_e)
 
 def exact_solution(t):
-    c = 8 * np.pi * sigma0**2 * np.outer(s_k, s_k) * np.exp(-(sigma0**2 / 2 + D * t) * np.pi**2 * K2)
+    c = A * 8 * np.pi * sigma0**2 * np.outer(s_k, s_k) * np.exp(-(sigma0**2 / 2 + D * t) * np.pi**2 * K2)
     u_e.vector().set_local(np.sum((Sx @ c) * Sy, axis=1))
     u_e.vector().apply("insert")
     return u_e
@@ -93,19 +94,19 @@ print("max relative L2 error over all steps = %.2f%%" % (100 * max(errors)))
 # Create animation
 xy = mesh.coordinates()
 triang = tri.Triangulation(xy[:, 0], xy[:, 1], mesh.cells())
-levels = np.linspace(0, max(fr.max() for fr in frames), 51)
+levels = np.linspace(0, 1, 51)
 
 fig, ax = plt.subplots(figsize=(6, 5))
-c = ax.tricontourf(triang, frames[0], levels=levels, cmap="viridis")
-fig.colorbar(c, ax=ax, label="u")
+c = ax.tricontourf(triang, frames[0] / frames[0].max(), levels=levels, cmap="viridis")
+fig.colorbar(c, ax=ax, label="u / max u")
 
 def update(i):
     ax.clear()
-    ax.tricontourf(triang, frames[i], levels=levels, cmap="viridis")
+    ax.tricontourf(triang, frames[i] / frames[i].max(), levels=levels, cmap="viridis")
     ax.set_aspect("equal")
     ax.set_xlabel("x")
     ax.set_ylabel("y")
-    ax.set_title("t = %.2f" % times[i])
+    ax.set_title("t = %.2f,  max u = %.3f" % (times[i], frames[i].max()))
 
 anim = FuncAnimation(fig, update, frames=len(frames), interval=100)
 anim.save("results/diffusion.gif", writer=PillowWriter(fps=10))
