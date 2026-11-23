@@ -1,6 +1,3 @@
-# ME 441 final project code
-# Python translation of fem_solver_mat.m (Bridgit Nguyen, 12/20/2024, Version 1.0)
-
 import matplotlib.pyplot as plt
 import numpy as np
 import sys
