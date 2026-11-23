@@ -1,18 +1,7 @@
+import argparse
+
 import matplotlib.pyplot as plt
 import numpy as np
-import sys
-
-
-def ask_int(message):
-    while True:
-        answer = input(f"{message} (q to quit): ").strip().lower()
-        if answer == "q":
-            print("Quitting.")
-            sys.exit(0)
-        try:
-            return int(answer)
-        except ValueError:
-            print("Invalid input, enter a number or q to quit")
 
 USE_MESH_FILE = True
 # MESH = {"type": "rect", "a": 1.0, "b": 1.0, "nx": 8, "ny": 4}
@@ -170,7 +159,7 @@ def find_disp(k_global, bc_code, loads, NumNodes):
     free_indx = np.where(bc_code == 0)[0]
     fixed_indx = np.where(bc_code == 1)[0]
     k_global_trunc = k_global[np.ix_(free_indx, free_indx)]
-    f_trunc = loads[free_indx] * 1000 * 0.5
+    f_trunc = loads[free_indx] * 1000 * 0.5 # half of the load in N
     u_trunc = np.linalg.solve(k_global_trunc, f_trunc)
     u = np.zeros(NumNodes)
     u[free_indx] = u_trunc
@@ -217,7 +206,26 @@ def show_displacements(elemconn, coord, ut, ux, uy, scale=100):
     plt.axis("equal")
 
 
+def _close_all_on_q(event):
+    if event.key == "q":
+        plt.close("all")
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="2D Q4 finite element solver for elasticity"
+    )
+    g1 = parser.add_mutually_exclusive_group(required=True)
+    g1.add_argument("--stress", action="store_true", help="plane stress")
+    g1.add_argument("--strain", action="store_true", help="plane strain")
+    g2 = parser.add_mutually_exclusive_group(required=True)
+    g2.add_argument("--reduced", action="store_true", help="reduced integration")
+    g2.add_argument("--full", action="store_true", help="full 2x2 integration")
+    return parser.parse_args()
+
+
 def main():
+    args = parse_args()
     matprop = np.loadtxt("matprop.txt", comments=["#", "%"], delimiter=",")
 
     if USE_MESH_FILE:
@@ -229,7 +237,7 @@ def main():
         coord, elemconn, bc_code, loads = create_mesh(MESH)
 
     # Plane Stress or Strain
-    planechoice = ask_int("Enter 1 for plane stress, 2 for plane strain")
+    planechoice = 1 if args.stress else 2
     # Thickness does not vary, so t = t. For plane strain, t = matprop(1).
     if planechoice == 1:  # plane stress
         t = 0.001
@@ -237,7 +245,7 @@ def main():
         t = matprop[0]
 
     # Full or reduced integration
-    intchoice = ask_int("Enter 1 for reduced integration, 2 for full integration")
+    intchoice = 1 if args.reduced else 2
 
     dof = loads.shape[1]
     NumNodes = coord.shape[0]
@@ -349,6 +357,9 @@ def main():
     plt.xlabel("Stress")
     plt.legend(["S11", "S22"], loc="best")
     plt.title("Stress distribution at y=0 and x varies to a (horizontal distribution)")
+
+    for num in plt.get_fignums():
+        plt.figure(num).canvas.mpl_connect("key_press_event", _close_all_on_q)
 
     plt.show()
 
