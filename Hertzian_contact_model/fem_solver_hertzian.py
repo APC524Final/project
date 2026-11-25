@@ -1,4 +1,6 @@
 import argparse
+import os
+from concurrent.futures import ProcessPoolExecutor
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -136,6 +138,36 @@ def gaussint(coord_ele, Mod, t, intchoice):
         return 4 * t * func(0.0, 0.0)
 
 
+def _element_precompute(task):
+    """Compute one element's center B-matrix and stiffness matrix."""
+    coord_ele, Mod, thickness, intchoice = task
+    B0, _ = b_matrix(0.0, 0.0, coord_ele)
+    ke = gaussint(coord_ele, Mod, thickness, intchoice)
+    return B0, ke
+
+
+def _element_stress(task):
+    """Compute strain and stress for one element (process-pool worker)."""
+    connectivity, B, Mod, ux, uy = task
+    index_x, index_y = findindx(8)
+    u_element = np.zeros(8)
+    nodes = connectivity - 1
+    u_element[index_x] = ux[nodes]
+    u_element[index_y] = uy[nodes]
+    strain = B @ u_element
+    return strain, Mod @ strain
+
+
+def parallel_map(worker, tasks, workers):
+    """Map independent element tasks serially or across worker processes."""
+    if workers == 1:
+        return list(map(worker, tasks))
+    # chunksize reduces scheduling overhead for large meshes.
+    chunksize = max(1, len(tasks) // (workers * 4))
+    with ProcessPoolExecutor(max_workers=workers) as executor:
+        return list(executor.map(worker, tasks, chunksize=chunksize))
+
+
 def findindx(total_node):
     array = np.arange(1, total_node + 1)
     index_y = array[array % 2 == 0] - 1
@@ -170,25 +202,18 @@ def find_disp(k_global, bc_code, loads, NumNodes):
     return u, f_reaction
 
 
-def find_stress(elemconn, NumElements, Mod, B_col, ux, uy):
-    index_x, index_y = findindx(8)
-    elem_stress = []
-    S11 = np.zeros(NumElements)
-    S22 = np.zeros(NumElements)
-    epsi_xx = np.zeros(NumElements)
-    epsi_yy = np.zeros(NumElements)
-    for i in range(NumElements):
-        u_global_ele = np.zeros(8)
-        u_global_ele[index_x] = ux[elemconn[i] - 1]
-        u_global_ele[index_y] = uy[elemconn[i] - 1]
-        B_sub = B_col[i]  # B evaluated at xi = eta = 0
-        epsi = B_sub @ u_global_ele
-        epsi_xx[i] = epsi[0]
-        epsi_yy[i] = epsi[1]
-        stress = Mod @ epsi
-        elem_stress.append(stress)
-        S11[i] = stress[0]
-        S22[i] = stress[1]
+def find_stress(elemconn, NumElements, Mod, B_col, ux, uy, workers=1):
+    tasks = [
+        (elemconn[i], B_col[i], Mod, ux, uy)
+        for i in range(NumElements)
+    ]
+    results = parallel_map(_element_stress, tasks, workers)
+    strains = np.asarray([item[0] for item in results])
+    elem_stress = np.asarray([item[1] for item in results])
+    S11 = elem_stress[:, 0]
+    S22 = elem_stress[:, 1]
+    epsi_xx = strains[:, 0]
+    epsi_yy = strains[:, 1]
     return elem_stress, S11, S22, epsi_xx, epsi_yy
 
 
@@ -221,7 +246,14 @@ def parse_args():
     g2 = parser.add_mutually_exclusive_group(required=True)
     g2.add_argument("--reduced", action="store_true", help="reduced integration")
     g2.add_argument("--full", action="store_true", help="full 2x2 integration")
-    return parser.parse_args()
+    parser.add_argument(
+        "--workers", type=int, default=os.cpu_count() or 1,
+        help="number of worker processes for element calculations (default: all CPUs; use 1 for serial)",
+    )
+    args = parser.parse_args()
+    if args.workers < 1:
+        parser.error("--workers must be at least 1")
+    return args
 
 
 def main():
@@ -259,12 +291,12 @@ def main():
     print(Mod)
 
     # B matrix (at element center) and stiffness matrix via Gauss integration
-    B_col = []
-    k_func = []
-    for ele_ind in range(NumElements):
-        B0, _ = b_matrix(0.0, 0.0, coord_col[ele_ind])
-        B_col.append(B0)
-        k_func.append(gaussint(coord_col[ele_ind], Mod, t, intchoice))
+    element_tasks = [
+        (coord_col[i], Mod, t, intchoice) for i in range(NumElements)
+    ]
+    element_results = parallel_map(_element_precompute, element_tasks, args.workers)
+    B_col = [result[0] for result in element_results]
+    k_func = [result[1] for result in element_results]
 
     # Separate K into x and y
     x_ind, y_ind = findindx(8)
@@ -287,7 +319,7 @@ def main():
     print(sum_f)
 
     elem_stress, S11, S22, epsi_xx, epsi_yy = find_stress(
-        elemconn, NumElements, Mod, B_col, ux, uy
+        elemconn, NumElements, Mod, B_col, ux, uy, args.workers
     )
 
     n = matprop[1]
@@ -299,21 +331,17 @@ def main():
         S33 = n * (S11 + S22)
 
     # Principal stress
-    stress_max = np.zeros(NumElements)
-    stress_min = np.zeros(NumElements)
-    for i in range(NumElements):
-        s = elem_stress[i]
-        diff = (s[0] - s[1]) ** 2 / 2
-        stress_max[i] = np.sqrt(diff + s[2] ** 2) + (s[0] + s[1]) / 2
-        stress_min[i] = -np.sqrt(diff + s[2] ** 2) + (s[0] + s[1]) / 2
+    diff = (S11 - S22) ** 2 / 2
+    shear_sq = elem_stress[:, 2] ** 2
+    mean_stress = (S11 + S22) / 2
+    principal_radius = np.sqrt(diff + shear_sq)
+    stress_max = mean_stress + principal_radius
+    stress_min = mean_stress - principal_radius
 
-    # Von-mises stress
-    stress_vm = np.zeros(NumElements)
-    for i in range(NumElements):
-        s = elem_stress[i]
-        stress_vm[i] = np.sqrt(
-            s[0] ** 2 + s[1] ** 2 - s[0] * s[1] + 3 * s[2] ** 2
-        )
+    # Von Mises stress (vectorized over all elements)
+    stress_vm = np.sqrt(
+        S11**2 + S22**2 - S11 * S22 + 3 * elem_stress[:, 2] ** 2
+    )
 
     # Plot displacement dist, under 100x scale
     show_displacements(elemconn, coord, ut, ux, uy)
