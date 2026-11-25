@@ -1,0 +1,101 @@
+"""Command-line interface for the 2D Q4 elasticity solver."""
+
+import argparse
+
+import numpy as np
+
+from . import plotting, postprocess
+from .assembly import assemble
+from .boundary import BoundaryConditions
+from .element import Quadrature
+from .material import Material, PlaneState
+from .mesh import Mesh
+from .solver import DEFAULT_LOAD_SCALE, solve
+
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(
+        description="2D Q4 finite element solver for elasticity"
+    )
+    g1 = parser.add_mutually_exclusive_group(required=True)
+    g1.add_argument("--stress", action="store_true", help="plane stress")
+    g1.add_argument("--strain", action="store_true", help="plane strain")
+    g2 = parser.add_mutually_exclusive_group(required=True)
+    g2.add_argument("--reduced", action="store_true", help="reduced integration")
+    g2.add_argument("--full", action="store_true", help="full 2x2 integration")
+    parser.add_argument(
+        "--mesh",
+        choices=["file", "rect", "disk"],
+        default="file",
+        help="mesh source: legacy text files or a programmatic builder",
+    )
+    parser.add_argument(
+        "--data-dir", default=".", help="directory holding the legacy .txt files"
+    )
+    parser.add_argument(
+        "--load-scale",
+        type=float,
+        default=DEFAULT_LOAD_SCALE,
+        help="factor applied to the loads (default 500 reproduces the "
+        "legacy *1000*0.5 scaling; use 1 for physical loads)",
+    )
+    parser.add_argument("--deform-scale", type=float, default=100.0)
+    rect = parser.add_argument_group("rect mesh options")
+    rect.add_argument("--a", type=float, default=1.0)
+    rect.add_argument("--b", type=float, default=1.0)
+    rect.add_argument("--nx", type=int, default=8)
+    rect.add_argument("--ny", type=int, default=4)
+    disk = parser.add_argument_group("disk mesh options")
+    disk.add_argument("--r", type=float, default=1.0)
+    disk.add_argument("--nr", type=int, default=4)
+    disk.add_argument("--ntheta", type=int, default=8)
+    return parser.parse_args(argv)
+
+
+def build_mesh_and_bc(args):
+    if args.mesh == "file":
+        mesh = Mesh.from_files(args.data_dir)
+        bc = BoundaryConditions.from_files(args.data_dir)
+    elif args.mesh == "rect":
+        mesh = Mesh.rect(args.a, args.b, args.nx, args.ny)
+        bc = BoundaryConditions.roller_point_load(mesh, (0.0, args.b))
+    else:
+        mesh = Mesh.disk(args.r, args.nr, args.ntheta)
+        bc = BoundaryConditions.roller_point_load(mesh, (0.0, args.r))
+    return mesh, bc
+
+
+def run(args):
+    plane_state = PlaneState.STRESS if args.stress else PlaneState.STRAIN
+    quadrature = Quadrature.REDUCED if args.reduced else Quadrature.FULL
+
+    mesh, bc = build_mesh_and_bc(args)
+    material = Material.from_matprop_file(
+        f"{args.data_dir}/matprop.txt", plane_state
+    )
+
+    print(material.D)
+
+    K = assemble(mesh, material, quadrature)
+    solution = solve(K, bc, load_scale=args.load_scale)
+    print(solution.total_reaction)
+
+    stresses = postprocess.element_stresses(mesh, material, solution.u_flat)
+
+    plotting.plot_reactions(solution, "x")
+    plotting.plot_reactions(solution, "y")
+    plotting.plot_deformed_mesh(mesh, solution, scale=args.deform_scale)
+    plotting.plot_edge_stress(mesh, stresses, edge="x=0")
+    plotting.plot_edge_stress(mesh, stresses, edge="y=0")
+    plotting.attach_quit_handler()
+    plotting.show()
+    return mesh, material, solution, stresses
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    run(args)
+
+
+if __name__ == "__main__":
+    main()
