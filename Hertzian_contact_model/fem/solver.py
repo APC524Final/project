@@ -15,7 +15,7 @@ def solve(K, bc, load_scale=DEFAULT_LOAD_SCALE):
     ----------
     K : (2n, 2n) assembled global stiffness matrix (interleaved DOFs).
     bc : BoundaryConditions.
-    load_scale : factor multiplied onto `bc.loads` before solving. The
+    load_scale : factor multiplied onto `bc.loads` before solving to convert default KN to N and allow symmetry condition. The
         default of 500 reproduces the legacy solver's hardcoded
         `* 1000 * 0.5` load scaling; pass 1.0 for unscaled loads.
 
