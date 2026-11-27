@@ -5,6 +5,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.tri as tri
+import argparse
+import math
 from matplotlib.animation import FuncAnimation, PillowWriter
 
 set_log_level(LogLevel.WARNING)  # hide FEniCS "Solving linear variational problem" messages
@@ -12,8 +14,20 @@ os.makedirs("results", exist_ok=True)
 
 # parameters
 D = 0.01           # diffusion coefficient
-T = 1.0            # final time
-num_steps = 100
+
+parser = argparse.ArgumentParser(description="Run the 2D diffusion simulation.")
+parser.add_argument("--final-time", type=float, default=1.0)
+parser.add_argument("--steps", type=int, default=100)
+args = parser.parse_args()
+
+if not math.isfinite(args.final_time) or args.final_time <= 0:
+    parser.error("--final-time must be a finite number greater than zero")
+if args.steps <= 0:
+    parser.error("--steps must be greater than zero")
+
+T = args.final_time
+num_steps = args.steps
+
 dt = T / num_steps
 nx = ny = 100       # mesh resolution
 sigma0 = 0.05      # initial width of the Gaussian at the center
@@ -83,7 +97,7 @@ for n in range(num_steps):
     errors.append(rel_err)
 
     xdmf.write(u_sol, t)
-    if (n + 1) % 2 == 0:
+    if (n + 1) % 2 == 0 or n + 1 == num_steps:
         times.append(t)
         frames.append(u_sol.compute_vertex_values(mesh))
 
