@@ -37,7 +37,7 @@ def parse_args(argv=None):
         type=float,
         default=DEFAULT_LOAD_SCALE,
         help="factor applied to the loads (default 500 reproduces the "
-        "legacy *1000*0.5 scaling; use 1 for physical loads)",
+        f"legacy *1000*0.5 scaling; use 1 for physical loads), default: {DEFAULT_LOAD_SCALE}",
     )
     parser.add_argument("--deform-scale", type=float, default=100.0)
     rect = parser.add_argument_group("rect mesh options")
