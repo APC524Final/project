@@ -27,7 +27,7 @@ def parse_args(argv=None):
         "--mesh",
         choices=["file", "rect", "disk"],
         default="file",
-        help="mesh source: legacy text files or a programmatic builder",
+        help="mesh source: legacy text files or a programmatic builder (default: file)",
     )
     parser.add_argument(
         "--data-dir", default=".", help="directory holding the legacy .txt files"
