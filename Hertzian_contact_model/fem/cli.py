@@ -74,13 +74,21 @@ def run(args):
         f"{args.data_dir}/matprop.txt", plane_state
     )
 
+    print(f"Mesh: {mesh.n_nodes} nodes, {mesh.n_elements} elements ({args.mesh})")
+    print(f"Plane state: {plane_state.name}, quadrature: {quadrature.name}")
+    print(f"Load scale: {args.load_scale}")
+    print("Material stiffness matrix D:")
     print(material.D)
 
     K = assemble(mesh, material, quadrature)
     solution = solve(K, bc, load_scale=args.load_scale)
-    print(solution.total_reaction)
+
+    max_disp = np.max(np.hypot(solution.ux, solution.uy))
+    print(f"Max nodal displacement: {max_disp:.6g}")
+    print(f"Total reaction force: {solution.total_reaction:.6g}")
 
     stresses = postprocess.element_stresses(mesh, material, solution.u_flat)
+    print(f"Max von Mises stress: {np.max(stresses.von_mises):.6g}")
 
     plotting.plot_reactions(solution, "x")
     plotting.plot_reactions(solution, "y")
