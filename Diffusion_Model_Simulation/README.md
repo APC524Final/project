@@ -31,4 +31,4 @@ $$
 
 The animation shows the concentration spreading out from the center from t = 0 to t = 2.
 
-![Diffusion of a Gaussian blob](results/diffusion.gif)
+![Diffusion of a Gaussian blob](results_from_FEniCS/diffusion.gif)
