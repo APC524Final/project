@@ -5,6 +5,7 @@ requires-python = ">=3.13"
 dependencies = [
     "matplotlib>=3.11.2",
     "numpy>=2.4.1",
+    "scipy>=1.18.1",
 ]
 
 [dependency-groups]
@@ -13,10 +14,10 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-pythonpath = ["Hertzian_contact_model"]
-testpaths = ["Hertzian_contact_model/tests"]
+pythonpath = ["Hertzian_contact_model", "."]
+testpaths = ["Hertzian_contact_model/tests", "Diffusion_Model_Simulation/tests"]
 
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["Hertzian_contact_model", "Hertzian_contact_model.*", "Diffusion_Model_Simulation", "Diffusion_Model_Simulation.*"]
-exclude = ["Hertzian_contact_model.tests", "Hertzian_contact_model.tests.*"]
+exclude = ["Hertzian_contact_model.tests", "Hertzian_contact_model.tests.*", "Diffusion_Model_Simulation.tests", "Diffusion_Model_Simulation.tests.*"]
