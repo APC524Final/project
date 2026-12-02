@@ -207,7 +207,7 @@ def find_stress(elemconn, NumElements, Mod, B_col, ux, uy, workers=1):
         (elemconn[i], B_col[i], Mod, ux, uy)
         for i in range(NumElements)
     ]
-    results = parallel_map(_element_stress, tasks, workers)
+    results = parallel_map(executor, _element_stress, tasks, workers)
     strains = np.asarray([item[0] for item in results])
     elem_stress = np.asarray([item[1] for item in results])
     S11 = elem_stress[:, 0]
