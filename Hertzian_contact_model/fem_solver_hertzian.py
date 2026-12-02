@@ -331,7 +331,7 @@ def main():
         S33 = n * (S11 + S22)
 
     # Principal stress
-    diff = (S11 - S22) ** 2 / 2
+    diff = (S11 - S22) ** 2 / 4
     shear_sq = elem_stress[:, 2] ** 2
     mean_stress = (S11 + S22) / 2
     principal_radius = np.sqrt(diff + shear_sq)
