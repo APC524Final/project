@@ -15,3 +15,8 @@ dev = [
 [tool.pytest.ini_options]
 pythonpath = ["Hertzian_contact_model"]
 testpaths = ["Hertzian_contact_model/tests"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["Hertzian_contact_model", "Hertzian_contact_model.*", "Diffusion_Model_Simulation", "Diffusion_Model_Simulation.*"]
+exclude = ["Hertzian_contact_model.tests", "Hertzian_contact_model.tests.*"]
