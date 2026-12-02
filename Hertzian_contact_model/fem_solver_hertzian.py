@@ -160,7 +160,7 @@ def _element_stress(task):
 
 def parallel_map(executor, worker, tasks, workers):
     """Map independent element tasks serially or across worker processes."""
-    if workers == 1:
+    if workers == 1 or executor is None:
         return list(map(worker, tasks))
     # chunksize reduces scheduling overhead for large meshes.
     chunksize = max(1, len(tasks) // (workers * 4))
