@@ -158,7 +158,7 @@ def _element_stress(task):
     return strain, Mod @ strain
 
 
-def parallel_map(worker, tasks, workers):
+def parallel_map(executor, worker, tasks, workers):
     """Map independent element tasks serially or across worker processes."""
     if workers == 1:
         return list(map(worker, tasks))
