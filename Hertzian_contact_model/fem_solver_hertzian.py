@@ -139,7 +139,37 @@ def gaussint(coord_ele, Mod, t, intchoice):
 
 
 def _element_precompute(task):
-    """Compute one element's center B-matrix and stiffness matrix."""
+    """Compute the center strain-displacement matrix and stiffness of one Q4 element.
+
+    Parameters
+    ----------
+    task : tuple
+        ``(coord_ele, Mod, thickness, intchoice)``. ``coord_ele`` contains
+        the four (x, y) coordinates in local node order, with shape (4, 2).
+        ``Mod`` is the (3, 3) constitutive matrix, and ``thickness`` is the
+        scalar element thickness. An ``intchoice`` of 2 selects 2-by-2 Gauss
+        integration; any other integer selects one-point integration.
+
+    Returns
+    -------
+    B0 : numpy.ndarray, shape (3, 8)
+        Strain-displacement matrix at the natural coordinates (0, 0).
+        Columns correspond to interleaved x and y degrees of freedom.
+    ke : numpy.ndarray, shape (8, 8)
+        Thickness-scaled element stiffness matrix in the same DOF order.
+
+    Raises
+    ------
+    TypeError
+        If the task cannot be unpacked or its entries do not support the
+        required numeric operations.
+    ValueError
+        If the task does not contain four entries or array dimensions are
+        incompatible with the matrix operations.
+    numpy.linalg.LinAlgError
+        If the Jacobian cannot be inverted at the center or at a selected
+        integration point.
+    """
     coord_ele, Mod, thickness, intchoice = task
     B0, _ = b_matrix(0.0, 0.0, coord_ele)
     ke = gaussint(coord_ele, Mod, thickness, intchoice)
@@ -147,7 +177,40 @@ def _element_precompute(task):
 
 
 def _element_stress(task):
-    """Compute strain and stress for one element (process-pool worker)."""
+    """Compute the in-plane strain and stress of one Q4 element.
+
+    Parameters
+    ----------
+    task : tuple
+        ``(connectivity, B, Mod, ux, uy)``. ``connectivity`` is a (4,)
+        integer array of one-based global node IDs in local element order.
+        ``B`` is the (3, 8) strain-displacement matrix at the evaluation
+        point (the element center in this solver). ``Mod`` is the (3, 3)
+        constitutive matrix. ``ux`` and ``uy`` are one-dimensional arrays
+        of global nodal displacements, each ordered by node ID.
+
+    Returns
+    -------
+    strain : numpy.ndarray, shape (3,)
+        Strain components (epsilon_xx, epsilon_yy, gamma_xy), where gamma_xy
+        is engineering shear strain.
+    stress : numpy.ndarray, shape (3,)
+        Stress components (sigma_xx, sigma_yy, tau_xy) at the same point.
+
+    Raises
+    ------
+    TypeError
+        If the task cannot be unpacked or its entries do not support the
+        required indexing or arithmetic.
+    ValueError
+        If the task does not contain five entries, the selected displacements
+        cannot be assigned to the element DOFs, or matrix dimensions are
+        incompatible.
+    IndexError
+        If the converted node indices are invalid for either displacement
+        array. Node IDs are not validated: an ID of zero becomes index -1
+        and can silently select the last node.
+    """
     connectivity, B, Mod, ux, uy = task
     index_x, index_y = findindx(8)
     u_element = np.zeros(8)
@@ -158,8 +221,50 @@ def _element_stress(task):
     return strain, Mod @ strain
 
 
-def parallel_map(executor, worker, tasks, workers):
-    """Map independent element tasks serially or across worker processes."""
+def parallel_map(worker, tasks, workers, executor=None):
+    """Apply a worker to each task and collect results in input order.
+
+    Parameters
+    ----------
+    executor : concurrent.futures.ProcessPoolExecutor or None
+        Existing executor to use for parallel execution. If None, run
+        serially regardless of ``workers``. This function does not create
+        or shut down an executor.
+    worker : callable
+        Function accepting one task as its sole argument. For a process
+        pool, the worker, task arguments, and results must be picklable.
+    tasks : iterable
+        Inputs to ``worker``. Parallel execution also requires ``len(tasks)``
+        to compute the chunk size; serial execution needs only an iterable.
+    workers : int
+        Expected number of workers (at least 1). A value of 1 forces serial
+        execution. Otherwise, this number determines the chunk size, not
+        the number of processes in the supplied executor.
+
+    Returns
+    -------
+    list
+        One worker result per task, in the order the tasks were supplied.
+
+    Raises
+    ------
+    TypeError
+        If the tasks are not iterable, lack a length in parallel mode,
+        or the worker cannot be called with a task.
+    ZeroDivisionError
+        If ``workers`` is zero and an executor is supplied.
+    RuntimeError
+        If the executor cannot accept work, for example after shutdown
+        or when its process pool is broken.
+    Exception
+        Exceptions from task iteration, worker execution, or process-pool
+        serialization are propagated to the caller.
+
+    Examples
+    --------
+    >>> parallel_map(None, abs, [-3, 1, -2], workers=1)
+    [3, 1, 2]
+    """
     if workers == 1 or executor is None:
         return list(map(worker, tasks))
     # chunksize reduces scheduling overhead for large meshes.
@@ -201,12 +306,12 @@ def find_disp(k_global, bc_code, loads, NumNodes):
     return u, f_reaction
 
 
-def find_stress(elemconn, NumElements, Mod, B_col, ux, uy, workers=1):
+def find_stress(elemconn, NumElements, Mod, B_col, ux, uy, workers=1, executor=None):
     tasks = [
         (elemconn[i], B_col[i], Mod, ux, uy)
         for i in range(NumElements)
     ]
-    results = parallel_map(executor, _element_stress, tasks, workers)
+    results = parallel_map(_element_stress, tasks, workers, executor)
     strains = np.asarray([item[0] for item in results])
     elem_stress = np.asarray([item[1] for item in results])
     S11 = elem_stress[:, 0]
