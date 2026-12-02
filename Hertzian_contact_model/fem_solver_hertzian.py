@@ -164,8 +164,7 @@ def parallel_map(executor, worker, tasks, workers):
         return list(map(worker, tasks))
     # chunksize reduces scheduling overhead for large meshes.
     chunksize = max(1, len(tasks) // (workers * 4))
-    with ProcessPoolExecutor(max_workers=workers) as executor:
-        return list(executor.map(worker, tasks, chunksize=chunksize))
+    return list(executor.map(worker, tasks, chunksize=chunksize))
 
 
 def findindx(total_node):
