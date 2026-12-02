@@ -1,6 +1,6 @@
 # 2D Diffusion of a Gaussian Blob (FEniCS)
 
-`Diffusion_Model_0.py` solves the 2D diffusion equation on the unit square using the finite element method (FEniCS). The concentration starts as a narrow Gaussian at the center and diffuses outward. The problem has an analytical solution, which is used to check the numerical result.
+`Diffusion_Model_0.py` solves the 2D diffusion equation on the unit square using the finite element method (FEniCS). The concentration starts as a narrow Gaussian at the center and diffuses outward. The problem has an analytical solution. Our group's FEM solver will be benchmarked against both the numerical result and the analytical result.
 
 ## Problem
 
@@ -14,7 +14,7 @@ $$
 u(x, y, t) = \frac{\sigma_0^2}{s^2} \exp\left(-\frac{(x-0.5)^2 + (y-0.5)^2}{2 s^2}\right), \qquad s^2 = \sigma_0^2 + 2 D t
 $$
 
-## Conditions
+## Initial Conditions and Boundary Conditions
 
 | Item | Value |
 |---|---|
@@ -25,7 +25,7 @@ $$
 | Initial condition | Gaussian at (0.5, 0.5), peak 1, width sigma0 = 0.05 |
 | Boundary condition | Dirichlet, u = exact solution on all edges (changes with time) |
 | Time | T = 2.0, 100 steps (dt = 0.02) |
-| Time scheme | Backward Euler (implicit) |
+| Time propagator | Backward Euler (implicit) |
 
 ## Results
 
