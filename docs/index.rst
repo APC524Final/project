@@ -5,3 +5,9 @@ Reporting API
    :members:
    :show-inheritance:
    :private-members:
+
+Diffusion Model Simulation: FEM element routines
+------------------------------------------------
+
+.. automodule:: Diffusion_Model_Simulation.fem.element
+   :members: shape_funcs, shape_derivs, element_matrices
