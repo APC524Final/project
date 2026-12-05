@@ -21,8 +21,9 @@ def shape_funcs(xi, eta):
 
     Raises
     ------
-    None explicitly. Inputs are not range-checked; values outside
-    [-1, 1] give extrapolated results.
+    ValueError
+        If ``xi`` and ``eta`` are arrays whose shapes cannot be
+        broadcast together.
 
     Examples
     --------
