@@ -12,6 +12,17 @@ Hertzian contact model: parallel element routines
    :show-inheritance:
    :private-members:
 
+Hertzian contact model: post-processing
+---------------------------------------
+
+.. autofunction:: Hertzian_contact_model.fem.postprocess.element_strains
+
+.. autofunction:: Hertzian_contact_model.fem.postprocess.element_stresses
+
+.. autofunction:: Hertzian_contact_model.fem.postprocess.principal_stresses
+
+.. autofunction:: Hertzian_contact_model.fem.postprocess.von_mises_stress
+
 Diffusion Model Simulation: assembly, time stepping and walls
 -------------------------------------------------------------
 
