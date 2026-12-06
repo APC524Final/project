@@ -1,5 +1,11 @@
-Reporting API
-=============
+2D FEM Solvers: API documentation
+=================================
+
+Documented functions from the Hertzian contact and diffusion finite element
+solvers. Use the "On this page" sidebar to jump to a function.
+
+Hertzian contact model: parallel element routines
+-------------------------------------------------
 
 .. automodule:: Hertzian_contact_model.fem_solver_hertzian
    :members:
