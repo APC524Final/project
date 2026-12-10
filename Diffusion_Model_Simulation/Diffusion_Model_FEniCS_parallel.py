@@ -1,24 +1,3 @@
-"""MPI-parallel version of Diffusion_Model_FEniCS.py.
-
-How the work is split:
-
-* Domain decomposition. Under MPI, FEniCS partitions the mesh so every process
-  owns part of the cells and dofs. Assembly, the linear solve, the error
-  integrals and the XDMF output all run on the local part only, with MPI
-  communication at partition boundaries.
-* The left-hand side matrix does not change in time (constant D and dt), so it
-  is assembled once. Each step only reassembles the right-hand side vector.
-* The default solver is CG + algebraic multigrid (hypre BoomerAMG), which scales
-  well with the number of processes. ``--solver lu`` uses a parallel direct
-  solver (MUMPS) instead, as close as possible to the serial script.
-* The exact solution is evaluated by each process only at the dofs it owns.
-* Each process stores the vertex values of its own part of the mesh. They are
-  gathered on rank 0 once, at the end, to draw the GIF.
-
-Time stepping itself stays sequential: step n+1 needs the result of step n.
-Set OMP_NUM_THREADS=1 so MPI processes do not compete with BLAS threads.
-"""
-
 import argparse
 import os
 
