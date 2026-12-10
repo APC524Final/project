@@ -15,6 +15,10 @@ dependencies = [
     "scipy>=1.18.1",
 ]
 
+[project.scripts]
+diffusion-fem = "Diffusion_Model_Simulation.fem.cli:main"
+hertzian-fem = "Hertzian_contact_model.fem.cli:main"
+
 [build-system]
 requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
