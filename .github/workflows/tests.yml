@@ -22,5 +22,6 @@ jobs:
       - name: Install locked dependencies
         run: uv sync --locked --python 3.13
 
+      # xvfb gives the GUI tests a virtual display to open their window on.
       - name: Run pytest
-        run: uv run --locked pytest
+        run: xvfb-run -a uv run --locked pytest -rs
