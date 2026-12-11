@@ -18,6 +18,7 @@ dependencies = [
 [project.scripts]
 diffusion-fem = "Diffusion_Model_Simulation.fem.cli:main"
 hertzian-fem = "Hertzian_contact_model.fem.cli:main"
+fem-gui = "fem_gui.app:main"
 
 [build-system]
 requires = ["setuptools>=77"]
@@ -31,9 +32,13 @@ dev = [
 
 [tool.pytest.ini_options]
 pythonpath = ["Hertzian_contact_model", "."]
-testpaths = ["Hertzian_contact_model/tests", "Diffusion_Model_Simulation/tests"]
+testpaths = ["Hertzian_contact_model/tests", "Diffusion_Model_Simulation/tests", "fem_gui/tests"]
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["Hertzian_contact_model", "Hertzian_contact_model.*", "Diffusion_Model_Simulation", "Diffusion_Model_Simulation.*"]
-exclude = ["Hertzian_contact_model.tests", "Hertzian_contact_model.tests.*", "Diffusion_Model_Simulation.tests", "Diffusion_Model_Simulation.tests.*"]
+include = ["Hertzian_contact_model", "Hertzian_contact_model.*", "Diffusion_Model_Simulation", "Diffusion_Model_Simulation.*", "fem_gui", "fem_gui.*"]
+exclude = ["Hertzian_contact_model.tests", "Hertzian_contact_model.tests.*", "Diffusion_Model_Simulation.tests", "Diffusion_Model_Simulation.tests.*", "fem_gui.tests", "fem_gui.tests.*"]
+
+# The legacy mesh files the "Legacy files" GUI option and hertzian-fem read.
+[tool.setuptools.package-data]
+Hertzian_contact_model = ["contact_geometry/*.txt"]
