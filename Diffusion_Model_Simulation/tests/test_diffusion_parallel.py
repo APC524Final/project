@@ -13,7 +13,7 @@ from Diffusion_Model_Simulation.benchmark_parallel import run_stages
 
 @pytest.fixture(scope="module")
 def executor():
-    with ProcessPoolExecutor(max_workers=2) as ex:
+    with ProcessPoolExecutor(max_workers=4) as ex:
         yield ex
 
 
