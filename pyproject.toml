@@ -18,6 +18,7 @@ dependencies = [
 [project.scripts]
 diffusion-fem = "Diffusion_Model_Simulation.fem.cli:main"
 hertzian-fem = "Hertzian_contact_model.fem.cli:main"
+fem-gui = "fem_gui.app:main"
 
 [build-system]
 requires = ["setuptools>=77"]
