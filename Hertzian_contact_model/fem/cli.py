@@ -1,7 +1,9 @@
 """Command-line interface for the 2D Q4 elasticity solver."""
 
 import argparse
+import os
 
+import matplotlib.pyplot as plt
 import numpy as np
 
 from . import plotting, postprocess
@@ -40,6 +42,12 @@ def parse_args(argv=None):
         f"legacy *1000*0.5 scaling; use 1 for physical loads), default: {DEFAULT_LOAD_SCALE}",
     )
     parser.add_argument("--deform-scale", type=float, default=100.0)
+    parser.add_argument(
+        "--outdir",
+        default=None,
+        help="write the result plots as PNG files to this directory "
+        "instead of showing them interactively",
+    )
     rect = parser.add_argument_group("rect mesh options")
     rect.add_argument("--a", type=float, default=1.0)
     rect.add_argument("--b", type=float, default=1.0)
@@ -90,13 +98,25 @@ def run(args):
     stresses = postprocess.element_stresses(mesh, material, solution.u_flat)
     print(f"Max von Mises stress: {np.max(stresses.von_mises):.6g}")
 
-    plotting.plot_reactions(solution, "x")
-    plotting.plot_reactions(solution, "y")
-    plotting.plot_deformed_mesh(mesh, solution, scale=args.deform_scale)
-    plotting.plot_edge_stress(mesh, stresses, edge="x=0")
-    plotting.plot_edge_stress(mesh, stresses, edge="y=0")
-    plotting.attach_quit_handler()
-    plotting.show()
+    figures = [
+        (plotting.plot_reactions(solution, "x"), "reactions_x.png"),
+        (plotting.plot_reactions(solution, "y"), "reactions_y.png"),
+        (
+            plotting.plot_deformed_mesh(mesh, solution, scale=args.deform_scale),
+            "deformed.png",
+        ),
+        (plotting.plot_edge_stress(mesh, stresses, edge="x=0"), "stress_x0.png"),
+        (plotting.plot_edge_stress(mesh, stresses, edge="y=0"), "stress_y0.png"),
+    ]
+    if args.outdir:
+        os.makedirs(args.outdir, exist_ok=True)
+        for fig, name in figures:
+            fig.savefig(os.path.join(args.outdir, name), dpi=150)
+            plt.close(fig)
+        print(f"Result plots written to {args.outdir}/")
+    else:
+        plotting.attach_quit_handler()
+        plotting.show()
     return mesh, material, solution, stresses
 
 
