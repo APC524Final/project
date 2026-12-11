@@ -38,3 +38,7 @@ testpaths = ["Hertzian_contact_model/tests", "Diffusion_Model_Simulation/tests",
 where = ["."]
 include = ["Hertzian_contact_model", "Hertzian_contact_model.*", "Diffusion_Model_Simulation", "Diffusion_Model_Simulation.*", "fem_gui", "fem_gui.*"]
 exclude = ["Hertzian_contact_model.tests", "Hertzian_contact_model.tests.*", "Diffusion_Model_Simulation.tests", "Diffusion_Model_Simulation.tests.*", "fem_gui.tests", "fem_gui.tests.*"]
+
+# The legacy mesh files the "Legacy files" GUI option and hertzian-fem read.
+[tool.setuptools.package-data]
+Hertzian_contact_model = ["contact_geometry/*.txt"]

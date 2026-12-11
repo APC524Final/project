@@ -71,7 +71,7 @@ class DiffusionResult:
 
 
 def run_diffusion(nx=64, D=0.01, T=1.0, steps=100, workers=1, max_frames=201,
-                  progress=None):
+                  progress=None, executor=None):
     """Spread a Gaussian blob on the unit square and compare with the exact solution.
 
     Sets up the same problem as the ``diffusion-fem`` command: a Gaussian of
@@ -98,6 +98,12 @@ def run_diffusion(nx=64, D=0.01, T=1.0, steps=100, workers=1, max_frames=201,
     progress : callable, optional
         Called as ``progress(n, steps)`` after every time step, for example
         to update a progress bar.
+    executor : concurrent.futures.Executor, optional
+        Pool to run assembly and the exact solution on, using ``workers``
+        to size the chunks. If not given and ``workers > 1``, a process pool
+        is made for this call and shut down at the end. Passing one lets the
+        caller stop the work early with :func:`stop_pool`, as the GUI does
+        when its window is closed.
 
     Returns
     -------
@@ -129,7 +135,12 @@ def run_diffusion(nx=64, D=0.01, T=1.0, steps=100, workers=1, max_frames=201,
     stride = max(1, math.ceil(steps / (max_frames - 1)))
     dt = T / steps
 
-    pool = ProcessPoolExecutor(max_workers=workers) if workers > 1 else nullcontext()
+    if executor is not None:
+        pool = nullcontext(executor)          # the caller owns it
+    elif workers > 1:
+        pool = ProcessPoolExecutor(max_workers=workers)
+    else:
+        pool = nullcontext()
     with pool as executor:
         K, M = assemble_diffusion(coord, elemconn, D, workers, executor)
         free, fixed = split_dofs(len(coord), boundary_nodes(coord, 1.0, 1.0))
@@ -151,6 +162,28 @@ def run_diffusion(nx=64, D=0.01, T=1.0, steps=100, workers=1, max_frames=201,
     errors = [rel_l2_error(M, u, ue) for u, ue in zip(frames, exact)]
     return DiffusionResult(coord, elemconn, np.array(times), np.array(frames),
                            np.array(exact), np.array(errors))
+
+
+def stop_pool(pool):
+    """Cancel queued tasks and end the worker processes of a process pool now.
+
+    ``pool.shutdown()`` on its own lets tasks that already started run to
+    the end, and Python waits for them before exiting, so a closed window
+    could keep using the CPU. This also terminates the worker processes.
+
+    Parameters
+    ----------
+    pool : concurrent.futures.ProcessPoolExecutor
+        The pool to stop. Work still running on it fails with
+        ``BrokenProcessPool``.
+    """
+    if hasattr(pool, "terminate_workers"):    # Python 3.14+
+        pool.terminate_workers()
+        return
+    processes = list((getattr(pool, "_processes", None) or {}).values())
+    pool.shutdown(wait=False, cancel_futures=True)
+    for process in processes:
+        process.terminate()
 
 
 @dataclass

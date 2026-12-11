@@ -8,7 +8,7 @@ from Diffusion_Model_Simulation.fem.boundary import split_dofs
 from Diffusion_Model_Simulation.fem.mesh import boundary_nodes, create_rect_mesh
 from Diffusion_Model_Simulation.fem.solver import backward_euler
 from fem_gui.models import (AMPLITUDE, FIELDS, SIGMA0, run_diffusion,
-                            run_hertzian)
+                            run_hertzian, stop_pool)
 
 
 # ----- diffusion ----------------------------------------------------------
@@ -68,6 +68,33 @@ def test_diffusion_parallel_matches_serial():
     parallel = run_diffusion(nx=10, steps=5, workers=2)
     np.testing.assert_allclose(parallel.frames, serial.frames, rtol=1e-12, atol=1e-14)
     np.testing.assert_allclose(parallel.exact, serial.exact, rtol=1e-12, atol=1e-14)
+
+
+def test_diffusion_uses_a_given_executor():
+    from concurrent.futures import ThreadPoolExecutor
+    serial = run_diffusion(nx=10, steps=5)
+    with ThreadPoolExecutor(2) as pool:
+        result = run_diffusion(nx=10, steps=5, workers=2, executor=pool)
+        assert not pool._shutdown         # the caller's pool is left open
+    np.testing.assert_allclose(result.frames, serial.frames, rtol=1e-12, atol=1e-14)
+
+
+def test_stop_pool_ends_running_workers():
+    import time
+    from concurrent.futures import ProcessPoolExecutor
+    pool = ProcessPoolExecutor(2)
+    future = pool.submit(time.sleep, 60)    # a task that would hold the pool
+    deadline = time.monotonic() + 30
+    while not (pool._processes and future.running()):
+        assert time.monotonic() < deadline, "worker never started"
+        time.sleep(0.05)
+    processes = list(pool._processes.values())
+    start = time.monotonic()
+    stop_pool(pool)
+    for process in processes:
+        process.join(timeout=10)
+        assert not process.is_alive()
+    assert time.monotonic() - start < 10       # did not wait out the 60 s task
 
 
 @pytest.mark.parametrize("bad", [

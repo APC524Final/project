@@ -2,12 +2,13 @@
 
 import time
 import tkinter as tk
+from concurrent.futures import ProcessPoolExecutor
 from tkinter import ttk
 
 import matplotlib.tri as mtri
 import numpy as np
 
-from .models import run_diffusion
+from .models import run_diffusion, stop_pool
 from .widgets import Form, PlotPanel, run_in_background
 
 
@@ -27,6 +28,8 @@ class DiffusionTab(ttk.Frame):
         self.busy = False
         self._steps_done = 0
         self._playing = False
+        self._play_job = None   # pending ``after`` call of the playback loop
+        self._pool = None       # worker processes of the current run, if any
 
         controls = ttk.Frame(self)
         controls.pack(side="left", fill="y", padx=(0, 10))
@@ -101,9 +104,27 @@ class DiffusionTab(ttk.Frame):
         def progress(n, steps):
             self._steps_done = n  # read by _poll_progress on the Tk thread
 
-        run_in_background(self, lambda: run_diffusion(**params, progress=progress),
-                          self._on_done, self._on_error)
+        # The tab owns the pool, so close() can stop the workers mid-run.
+        if params["workers"] > 1:
+            self._pool = ProcessPoolExecutor(max_workers=params["workers"])
+        pool = self._pool
+        run_in_background(
+            self, lambda: run_diffusion(**params, progress=progress, executor=pool),
+            self._on_done, self._on_error)
         self._poll_progress()
+
+    def close(self):
+        """Stop playback and any running worker processes (window closing)."""
+        self._stop_play()
+        if self._pool is not None:
+            stop_pool(self._pool)
+            self._pool = None
+        self.busy = False
+
+    def _release_pool(self):
+        if self._pool is not None:
+            self._pool.shutdown(wait=False)
+            self._pool = None
 
     def _poll_progress(self):
         if self.busy:
@@ -111,6 +132,7 @@ class DiffusionTab(ttk.Frame):
             self.after(50, self._poll_progress)
 
     def _on_done(self, result):
+        self._release_pool()
         self.busy = False
         self.result = result
         self.run_button.configure(state="normal")
@@ -130,6 +152,7 @@ class DiffusionTab(ttk.Frame):
         self.show_frame(last)
 
     def _on_error(self, exc):
+        self._release_pool()
         self.busy = False
         self.run_button.configure(state="normal")
         self.progress.configure(value=0)
@@ -222,6 +245,7 @@ class DiffusionTab(ttk.Frame):
         self._advance()
 
     def _advance(self):
+        self._play_job = None
         if not self._playing:
             return
         i = self.frame_var.get() + 1
@@ -229,8 +253,13 @@ class DiffusionTab(ttk.Frame):
             self._stop_play()
             return
         self.show_frame(i)
-        self.after(self.PLAY_MS, self._advance)
+        self._play_job = self.after(self.PLAY_MS, self._advance)
 
     def _stop_play(self):
+        # Cancel the queued step too, or a quick pause and play would leave
+        # two playback loops running and double the speed.
+        if self._play_job is not None:
+            self.after_cancel(self._play_job)
+            self._play_job = None
         self._playing = False
         self.play_button.configure(text="Play")

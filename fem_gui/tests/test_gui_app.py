@@ -4,6 +4,7 @@ They need a display, so they are skipped when Tk cannot open one (for
 example on a server without X; CI runs them under xvfb).
 """
 
+import gc
 import time
 import tkinter as tk
 
@@ -22,6 +23,10 @@ def root():
     root.withdraw()
     yield root
     root.destroy()
+    # Free this window's Tk images now, on the main thread. Left for later,
+    # the garbage collector can free them on a solver thread in another test,
+    # where Tk waits forever for a main loop that no longer exists.
+    gc.collect()
 
 
 @pytest.fixture
@@ -48,6 +53,28 @@ def test_window_has_both_tabs(app, root):
     assert isinstance(app, FemApp)
     assert [app.tab(t, "text") for t in app.tabs()] == ["Diffusion", "Hertzian contact"]
     assert root.title() == "2D FEM Solvers"
+
+
+def test_minimum_size_fits_on_screen(app, root):
+    min_w, min_h = root.minsize()
+    assert min_w <= 0.9 * root.winfo_screenwidth()
+    assert min_h <= 0.9 * root.winfo_screenheight()
+
+
+def test_closing_the_window_stops_worker_processes(app, root):
+    tab = app.diffusion
+    for name, value in {"nx": 160, "steps": 2000, "workers": 2}.items():
+        tab.form.set(name, value)
+    tab.run()
+    pool = tab._pool
+    wait_until(root, lambda: bool(pool._processes) or not tab.busy)
+    assert tab.busy, f"run ended before its workers started: {status(tab)}"
+    processes = list(pool._processes.values())
+    tab.close()                       # what the window's close button calls
+    assert tab._pool is None and not tab.busy
+    for process in processes:
+        process.join(timeout=10)
+        assert not process.is_alive()
 
 
 # ----- diffusion tab ------------------------------------------------------
@@ -90,6 +117,22 @@ def test_diffusion_play_reaches_the_end(app, root):
     wait_until(root, lambda: not tab._playing)
     assert tab.frame_var.get() == 10
     assert tab.play_button.cget("text") == "Play"
+
+
+def test_diffusion_quick_pause_and_play_keeps_one_loop(app, root):
+    tab = run_diffusion_tab(app, root)
+    tab.show_frame(0)
+    tab.toggle_play()
+    queued = tab._play_job
+    assert queued is not None
+    tab.toggle_play()                 # pause...
+    assert tab._play_job is None
+    assert queued not in root.tk.splitlist(root.tk.call("after", "info"))
+    tab.toggle_play()                 # ...and play again right away
+    loops = [job for job in root.tk.splitlist(root.tk.call("after", "info"))
+             if "_advance" in str(root.tk.call("after", "info", job))]
+    assert len(loops) == 1
+    tab.close()
 
 
 @pytest.mark.parametrize("field, value, message", [

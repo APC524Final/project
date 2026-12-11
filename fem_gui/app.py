@@ -38,10 +38,17 @@ def build(root):
     width = min(int(1150 * zoom), int(0.9 * root.winfo_screenwidth()))
     height = min(int(700 * zoom), int(0.9 * root.winfo_screenheight()))
     root.geometry(f"{width}x{height}")
-    root.minsize(int(900 * zoom), int(560 * zoom))
+    # The minimum must fit on the screen too, or part of the window is lost.
+    root.minsize(min(int(900 * zoom), width), min(int(560 * zoom), height))
     matplotlib.rcParams.update({"font.size": 9, "axes.titlesize": 10})
     app = FemApp(root)
     app.pack(fill="both", expand=True)
+
+    def on_close():
+        app.diffusion.close()   # stop worker processes so the app really exits
+        root.destroy()
+
+    root.protocol("WM_DELETE_WINDOW", on_close)
     return app
 
 
