@@ -1,12 +1,27 @@
 [project]
 name = "final-project"
 version = "0.1.0"
+description = "2D finite element solvers for Hertzian contact and transient diffusion"
+authors = [
+    { name = "PhuongAnh Nguyen" },
+    { name = "Jack Morgenstein" },
+    { name = "Lisa Shao" },
+    { name = "Shawn Li" },
+]
 requires-python = ">=3.13"
 dependencies = [
     "matplotlib>=3.11.2",
     "numpy>=2.4.1",
     "scipy>=1.18.1",
 ]
+
+[project.scripts]
+diffusion-fem = "Diffusion_Model_Simulation.fem.cli:main"
+hertzian-fem = "Hertzian_contact_model.fem.cli:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
 
 [dependency-groups]
 dev = [
