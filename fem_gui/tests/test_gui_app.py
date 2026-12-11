@@ -67,6 +67,8 @@ def test_closing_the_window_stops_worker_processes(app, root):
         tab.form.set(name, value)
     tab.run()
     pool = tab._pool
+    # Fresh worker processes: forking a multi-threaded GUI can deadlock.
+    assert pool._mp_context.get_start_method() == "spawn"
     wait_until(root, lambda: bool(pool._processes) or not tab.busy)
     assert tab.busy, f"run ended before its workers started: {status(tab)}"
     processes = list(pool._processes.values())

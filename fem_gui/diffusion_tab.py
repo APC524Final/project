@@ -1,5 +1,6 @@
 """GUI tab for the 2D diffusion solver."""
 
+import multiprocessing
 import time
 import tkinter as tk
 from concurrent.futures import ProcessPoolExecutor
@@ -106,7 +107,12 @@ class DiffusionTab(ttk.Frame):
 
         # The tab owns the pool, so close() can stop the workers mid-run.
         if params["workers"] > 1:
-            self._pool = ProcessPoolExecutor(max_workers=params["workers"])
+            # Always start fresh worker processes ("spawn"). Forking a copy of
+            # this process, the old Linux default, can deadlock because the
+            # GUI and solver threads are running.
+            self._pool = ProcessPoolExecutor(
+                max_workers=params["workers"],
+                mp_context=multiprocessing.get_context("spawn"))
         pool = self._pool
         run_in_background(
             self, lambda: run_diffusion(**params, progress=progress, executor=pool),
