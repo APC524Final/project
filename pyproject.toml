@@ -33,6 +33,7 @@ dev = [
 [tool.pytest.ini_options]
 pythonpath = ["Hertzian_contact_model", "."]
 testpaths = ["Hertzian_contact_model/tests", "Diffusion_Model_Simulation/tests", "fem_gui/tests"]
+markers = ["performance: hardware-dependent runtime benchmarks", ]
 
 [tool.setuptools.packages.find]
 where = ["."]

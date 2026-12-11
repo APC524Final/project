@@ -42,10 +42,8 @@ def best_time(fn, repeat):
 
 
 def run_stages(coord, elemconn, times, workers, executor, repeat):
-    t_asm, (K, M) = best_time(
-        lambda: assemble(coord, elemconn, D, workers, executor), repeat)
-    t_ex, exact = best_time(
-        lambda: exact_solutions(coord, times, A, SIGMA0, D, workers, executor), repeat)
+    t_asm, (K, M) = best_time(lambda: assemble(coord, elemconn, D, workers, executor), repeat)
+    t_ex, exact = best_time(lambda: exact_solutions(coord, times, A, SIGMA0, D, workers, executor), repeat)
     return t_asm, t_ex, (K, M, exact)
 
 

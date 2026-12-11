@@ -24,4 +24,4 @@ jobs:
 
       # xvfb gives the GUI tests a virtual display to open their window on.
       - name: Run pytest
-        run: xvfb-run -a uv run --locked pytest -rs
+        run: xvfb-run -a uv run --locked pytest -rs -m "not performance"

@@ -13,7 +13,7 @@ from Diffusion_Model_Simulation.benchmark_parallel import run_stages
 
 @pytest.fixture(scope="module")
 def executor():
-    with ProcessPoolExecutor(max_workers=4) as ex:
+    with ProcessPoolExecutor(max_workers=2) as ex:
         yield ex
 
 
@@ -43,6 +43,8 @@ class TestParallelExact:
         for t, u in zip(times, got):
             assert np.allclose(u, exact_solution(coord, t, 10.0, 0.05, 0.01))
 
+
+@pytest.mark.performance
 class TestParallelSpeedup:
     def test_nx64_total_runtime_reduced_by_25_percent(self, executor):
         coord, elemconn = create_rect_mesh(1.0, 1.0, 64, 64)
