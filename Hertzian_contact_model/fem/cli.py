@@ -48,6 +48,10 @@ def parse_args(argv=None):
         help="write the result plots as PNG files to this directory "
         "instead of showing them interactively",
     )
+    parser.add_argument(
+        "--workers", type=int, default=1, metavar="N",
+        help="number of assembly worker processes (default: 1, serial)",
+    )
     rect = parser.add_argument_group("rect mesh options")
     rect.add_argument("--a", type=float, default=1.0)
     rect.add_argument("--b", type=float, default=1.0)
@@ -88,7 +92,7 @@ def run(args):
     print("Material stiffness matrix D:")
     print(material.D)
 
-    K = assemble(mesh, material, quadrature)
+    K = assemble(mesh, material, quadrature, workers=args.workers)
     solution = solve(K, bc, load_scale=args.load_scale)
 
     max_disp = np.max(np.hypot(solution.ux, solution.uy))
