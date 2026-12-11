@@ -5,3 +5,6 @@ __pycache__/
 __pycache__/
 *.pyc
 slurm-*.out
+/fenics_results/
+/fem_results/
+*.egg-info/
