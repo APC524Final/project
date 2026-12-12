@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 import numpy as np
-
+import csv
 
 @dataclass
 class Solution:
@@ -23,6 +23,19 @@ class Solution:
     reactions: np.ndarray
     fixed_dofs: np.ndarray
     load_scale: float
+
+    def write_displacements_csv(self, path, mesh):
+        """Write original coordinates and solved displacements in mesh-node order."""
+        coords = np.asarray(mesh.coords)
+        u = np.asarray(self.u)
+        if coords.shape != (mesh.n_nodes, 2) or u.shape != coords.shape:
+            raise ValueError("mesh.coords and solution.u must both have shape (n_nodes, 2)")
+
+        with open(path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(("node", "x", "y", "ux", "uy"))
+            for node, ((x, y), (ux, uy)) in enumerate(zip(coords, u), start=1):
+                writer.writerow((node, x, y, ux, uy))
 
     @property
     def ux(self):
@@ -50,3 +63,16 @@ class StressResults:
     s_max: np.ndarray
     s_min: np.ndarray
     von_mises: np.ndarray
+
+    def write_stresses_csv(self, path):
+        """Write center stresses in mesh-element order, one row per element."""
+        names = ("S11", "S22", "S12", "s_max", "s_min", "von_mises")
+        columns = [np.asarray(getattr(self, name)) for name in names]
+        if any(col.ndim != 1 or col.shape != columns[0].shape for col in columns):
+            raise ValueError("Stress columns must be 1-D arrays of equal length")
+
+        with open(path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(("element", *names))
+            for element, values in enumerate(zip(*columns), start=1):
+                writer.writerow((element, *values))
