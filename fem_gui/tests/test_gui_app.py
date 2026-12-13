@@ -61,7 +61,7 @@ def test_minimum_size_fits_on_screen(app, root):
     assert min_h <= 0.9 * root.winfo_screenheight()
 
 
-def test_closing_the_window_stops_worker_processes(app, root):
+def test_closing_the_window_stops_worker_processes(app, root, assert_processes_end):
     tab = app.diffusion
     for name, value in {"nx": 160, "steps": 2000, "workers": 2}.items():
         tab.form.set(name, value)
@@ -74,9 +74,7 @@ def test_closing_the_window_stops_worker_processes(app, root):
     processes = list(pool._processes.values())
     tab.close()                       # what the window's close button calls
     assert tab._pool is None and not tab.busy
-    for process in processes:
-        process.join(timeout=10)
-        assert not process.is_alive()
+    assert_processes_end(processes, timeout=10)
 
 
 # ----- diffusion tab ------------------------------------------------------

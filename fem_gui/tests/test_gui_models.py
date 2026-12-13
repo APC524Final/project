@@ -79,7 +79,7 @@ def test_diffusion_uses_a_given_executor():
     np.testing.assert_allclose(result.frames, serial.frames, rtol=1e-12, atol=1e-14)
 
 
-def test_stop_pool_ends_running_workers():
+def test_stop_pool_ends_running_workers(assert_processes_end):
     import time
     from concurrent.futures import ProcessPoolExecutor
     pool = ProcessPoolExecutor(2)
@@ -91,9 +91,7 @@ def test_stop_pool_ends_running_workers():
     processes = list(pool._processes.values())
     start = time.monotonic()
     stop_pool(pool)
-    for process in processes:
-        process.join(timeout=10)
-        assert not process.is_alive()
+    assert_processes_end(processes, timeout=10)
     assert time.monotonic() - start < 10       # did not wait out the 60 s task
 
 
