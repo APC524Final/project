@@ -56,7 +56,7 @@ The FEniCS/FEniCSx reference scripts are not needed to run the solvers. They are
 Run on the legacy quarter-disk mesh, plane stress, full integration, with 4 assembly workers, writing the plots to a directory:
 
 ```bash
-hertzian-fem --stress --full --mesh file \
+uv run hertzian-fem --stress --full --mesh file \
     --data-dir Hertzian_contact_model/contact_geometry \
     --workers 4 --outdir out_hertz
 ```
@@ -72,7 +72,7 @@ The program prints the maximum displacement, the total reaction force and the ma
 ### Diffusion
 
 ```bash
-diffusion-fem --nx 64 --steps 100 --T 1.0 --workers 4
+uv run diffusion-fem --nx 64 --steps 100 --T 1.0 --workers 4
 ```
 
 This solves on an `nx × nx` mesh, prints the phase timings and the maximum relative L2 error against the analytical solution, and writes `results/diffusion_fem.npz` and an animated GIF. Add `--no-gif` to skip the animation. `--workers 1` runs serially; by default all CPU cores are used.
@@ -90,7 +90,7 @@ diffusion(["--nx", "32", "--no-gif", "--workers", "1"])
 ### GUI
 
 ```bash
-fem-gui
+uv run fem-gui
 ```
 
 It has one tab per solver, and the Hertzian tab can use the legacy mesh files.
