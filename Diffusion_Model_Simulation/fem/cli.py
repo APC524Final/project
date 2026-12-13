@@ -10,6 +10,19 @@ from .exact import exact_solutions
 from .postprocess import rel_l2_error
 
 def parse_args(argv=None):
+    """Parse command-line options for the 2D Q4 FEM diffusion solver.
+
+    Args:
+        argv: Argument strings without the program name. If None, read
+            arguments from the command line.
+
+    Returns:
+        An argparse.Namespace containing nx, D, T, steps, workers, and no_gif.
+
+    Raises:
+        SystemExit: If help is requested, an argument is invalid, or the
+            worker count is less than one.
+    """
     p = argparse.ArgumentParser(description="2D Q4 FEM diffusion solver")
     p.add_argument("--nx", type=int, default=64)
     p.add_argument("--D", type=float, default=0.01)
@@ -27,6 +40,12 @@ def parse_args(argv=None):
     return args
 
 def main(argv=None):
+    """Run the solver, managing a process pool if multiple workers are requested.
+
+    Args:
+        argv: Argument strings without the program name. If None, read
+            arguments from the command line.
+    """
     args = parse_args(argv)
     pool = (ProcessPoolExecutor(max_workers=args.workers) if args.workers > 1
             else nullcontext())
@@ -34,6 +53,22 @@ def main(argv=None):
         run(args, executor)
 
 def run(args, executor=None):
+    """Solve diffusion on the unit square from a centered Gaussian initial field.
+
+    Assemble the finite element matrices and advance the field with backward
+    Euler. Print phase timings and the maximum relative L2 error. Save the
+    mesh, frame times, and solution frames to ``results/diffusion_fem.npz``
+    and generate a GIF unless disabled.
+
+    Args:
+        args: Solver options as returned by parse_args().
+        executor: Optional process pool passed to matrix assembly and exact
+            solution evaluation. Its lifetime is managed by the caller.
+
+    Returns:
+        A list of mass-matrix-weighted relative L2 errors, one per recorded
+        time step, in chronological order. Values are ratios, not percentages.
+    """
     A, sigma0 = 10.0, 0.05
     coord, elemconn = create_rect_mesh(1.0, 1.0, args.nx, args.nx)
 

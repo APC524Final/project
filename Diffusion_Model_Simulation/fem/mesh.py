@@ -1,6 +1,33 @@
 import numpy as np
 
 def create_rect_mesh(a, b, nx, ny):
+    """Build a uniform quadrilateral mesh of the rectangle [0, a] x [0, b].
+
+    Parameters
+    ----------
+    a : float
+        Width of the rectangle in the x direction.
+    b : float
+        Height of the rectangle in the y direction.
+    nx : int
+        Number of elements in the x direction.
+    ny : int
+        Number of elements in the y direction.
+
+    Returns
+    -------
+    coord : ndarray of shape ((nx + 1) * (ny + 1), 2)
+        Node coordinates, one ``(x, y)`` pair per row. Nodes are listed
+        left to right within each row, starting with the bottom row.
+    elemconn : ndarray of int, shape (nx * ny, 4)
+        Node numbers for each element, ordered bottom left, bottom right,
+        top right, top left. Node numbers are 1-based: use
+        ``coord[elemconn[e] - 1]`` to get the corners of element ``e``.
+
+    See Also
+    --------
+    boundary_nodes : Find the 0-based indices of nodes on the rectangle walls.
+    """
     xs = np.linspace(0.0, a, nx + 1)
     ys = np.linspace(0.0, b, ny + 1)
     coord = np.array([[x, y] for y in ys for x in xs])
