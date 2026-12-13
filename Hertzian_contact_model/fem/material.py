@@ -1,4 +1,8 @@
-"""Material models and constitutive matrices for plane elasticity."""
+"""Material properties for small-strain, isotropic linear elasticity in 2D.
+
+Plane stress and plane strain are reductions of the same 3D elastic law.
+Both use engineering shear strain in the in-plane stress–strain relation.
+"""
 
 from dataclasses import dataclass
 from enum import Enum
@@ -7,20 +11,32 @@ import numpy as np
 
 
 class PlaneState(Enum):
+    """Out-of-plane constraint applied to the elastic law.
+
+    STRESS assumes zero out-of-plane stress, as in a thin sheet with free
+    faces. STRAIN assumes zero out-of-plane strain; out-of-plane normal
+    stress can then be nonzero.
+    """
     STRESS = 1
     STRAIN = 2
 
 
 @dataclass
 class Material:
-    """Linear isotropic material for 2D plane elasticity.
+    """Linear isotropic material with a specified plane constraint.
 
     Attributes
     ----------
-    E : Young's modulus.
-    nu : Poisson's ratio.
-    thickness : out-of-plane thickness (unused for plane strain response).
-    plane_state : PlaneState.STRESS or PlaneState.STRAIN.
+    E : float
+        Young's modulus, in the stress units used by the model.
+    nu : float
+        Poisson's ratio (dimensionless).
+    thickness : float, default 1.0
+        Out-of-plane thickness, in the model's length units. Thickness
+        is stored separately and does not scale the constitutive matrix
+        for either plane state.
+    plane_state : PlaneState, default PlaneState.STRESS
+        Constraint used to compute the in-plane constitutive matrix.
     """
 
     E: float
@@ -30,8 +46,17 @@ class Material:
 
     @property
     def D(self):
-        """3x3 constitutive matrix relating [S11, S22, S12] to engineering
-        strains [eps_xx, eps_yy, gamma_xy]."""
+        """Return the in-plane stiffness matrix for the selected plane state.
+
+        Returns
+        -------
+        numpy.ndarray
+            Matrix of shape (3, 3), in the same stress units as `E`.
+            Multiplying it by the strain vector [eps_xx, eps_yy, gamma_xy]
+            gives the stress vector [sigma_xx, sigma_yy, tau_xy].
+            The third strain component is engineering shear strain:
+            gamma_xy = 2 * eps_xy.
+        """
         E, nu = self.E, self.nu
         if self.plane_state is PlaneState.STRESS:
             return (E / (1 - nu**2)) * np.array(
@@ -43,11 +68,26 @@ class Material:
 
     @classmethod
     def from_matprop_file(cls, path, plane_state, stress_thickness=0.001):
-        """Build a Material from the legacy matprop.txt file
-        ("thickness, Poisson's ratio, Young's modulus", comma-separated).
+        """Load material properties using the legacy `matprop.txt` convention.
 
-        Matches the legacy thickness convention: plane stress uses a fixed
-        thin-section thickness (0.001), plane strain uses the file value.
+        Parameters
+        ----------
+        path : str or path-like
+            Path to a text file containing a comma-separated record in the
+            order: thickness, Poisson's ratio, Young's modulus. Both `#`
+            and `%` mark comments.
+        plane_state : PlaneState
+            Plane constraint for the material. Plane strain retains the
+            file thickness; plane stress ignores it.
+        stress_thickness : float, default 0.001
+            Thickness stored for plane stress, in the model's length units.
+            Ignored for plane strain.
+
+        Returns
+        -------
+        Material
+            Material with the file's elastic constants and the thickness
+            selected according to `plane_state`. No units are converted.
         """
         values = np.loadtxt(path, comments=["#", "%"], delimiter=",")
         thickness = values[0] if plane_state is PlaneState.STRAIN else stress_thickness

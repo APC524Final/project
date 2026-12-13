@@ -16,6 +16,19 @@ from .solver import DEFAULT_LOAD_SCALE, solve
 
 
 def parse_args(argv=None):
+    """Parse command-line options for the 2D Q4 elasticity solver.
+
+    Exactly one plane state (--stress or --strain) and one integration rule
+    (--reduced or --full) must be selected.
+
+    Args:
+        argv (list[str] | None): Argument strings excluding the program name.
+            If None, read the arguments from sys.argv[1:].
+
+    Returns:
+        argparse.Namespace: Parsed solver, mesh, and plotting options.
+    """
+    
     parser = argparse.ArgumentParser(
         description="2D Q4 finite element solver for elasticity"
     )
@@ -65,6 +78,17 @@ def parse_args(argv=None):
 
 
 def build_mesh_and_bc(args):
+    """Load or generate a mesh and its boundary conditions.
+
+    Args:
+        args (argparse.Namespace): Options from parse_args. File meshes use
+            data_dir for both the mesh and the boundary conditions. Generated
+            rectangles and disks use roller supports with a point load at
+            (0, b) and (0, r), respectively.
+
+    Returns:
+        tuple[Mesh, BoundaryConditions]: The mesh and its boundary conditions.
+    """
     if args.mesh == "file":
         mesh = Mesh.from_files(args.data_dir)
         bc = BoundaryConditions.from_files(args.data_dir)
@@ -78,6 +102,20 @@ def build_mesh_and_bc(args):
 
 
 def run(args):
+    """Solve the configured elasticity problem and report the results.
+
+    Read material properties from matprop.txt in the data directory for every
+    mesh type. Assemble and solve the system, compute element stresses, and
+    print summary statistics. Save plots as PNG files if an output directory
+    is specified; otherwise, display them interactively.
+
+    Args:
+        args (argparse.Namespace): Solver configuration from parse_args.
+
+    Returns:
+        tuple: The mesh, material, displacement and reaction solution, and
+            element stress results, in that order.
+    """
     plane_state = PlaneState.STRESS if args.stress else PlaneState.STRAIN
     quadrature = Quadrature.REDUCED if args.reduced else Quadrature.FULL
 
@@ -125,6 +163,12 @@ def run(args):
 
 
 def main(argv=None):
+    """Parse command-line arguments and run the elasticity solver.
+
+    Args:
+        argv (list[str] | None): Argument strings excluding the program name.
+            If None, use the arguments supplied on the command line.
+    """
     args = parse_args(argv)
     run(args)
 
