@@ -26,6 +26,7 @@ Diffusion_Model_Simulation/
   results_from_FEniCS/, results_from_fem/
   tests/
 fem_gui/                      Tkinter front end (`fem-gui`)
+examples/                     runnable demo scripts that plot their results
 docs/                         Sphinx API documentation
 ```
 
@@ -94,6 +95,17 @@ uv run fem-gui
 ```
 
 It has one tab per solver, and the Hertzian tab can use the legacy mesh files.
+
+### Examples
+
+The `examples/` directory has scripts that run the solvers from Python and plot the results (deformed mesh and stresses, FEniCS comparison, diffusion vs. the analytical solution, parallel speedup):
+
+```bash
+uv run python examples/01_hertzian_contact.py
+uv run python examples/04_diffusion.py --save out   # write PNGs instead of opening windows
+```
+
+See `examples/README.md` for the full list.
 
 ## Tests
 
