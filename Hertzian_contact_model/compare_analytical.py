@@ -10,14 +10,21 @@ comparison meaningless.
 dolfinx is not pip-installable, so the FEniCSx curve is not solved here
 in-process. Instead, if ``fenics_results/stresses.csv`` exists (written by
 running ``fenicsx_hertzian.py`` inside the official Docker image -- see
-that script's docstring), its per-element S11/S22 are overlaid too. Run
+that script's docstring), its per-element S11/S22 are overlaid too.
+
+``fenics_results/`` is the shared golden reference also used by
+``tests/test_fenics.py`` and ``examples/03_hertzian_vs_fenics.py``, both of
+which expect a **plane-stress** run -- so this script uses plane stress too,
+to stay consistent with that reference rather than silently regenerating it
+under different physics. Regenerate it with:
 
     docker run --rm -v "$(pwd)":/work -w /work \\
         --user "$(id -u):$(id -g)" \\
         --entrypoint python ghcr.io/fenics/dolfinx/lab:v0.10.0 \\
-        Hertzian_contact_model/fenicsx_hertzian.py --strain --compare
+        Hertzian_contact_model/fenicsx_hertzian.py --stress --compare \\
+        --outdir Hertzian_contact_model/fenics_results
 
-from the repo root first to (re)generate it.
+from the repo root.
 """
 
 import os
@@ -69,7 +76,7 @@ def edge_elements(mesh, axis, value):
 
 
 def main():
-    plane_state = PlaneState.STRAIN
+    plane_state = PlaneState.STRESS
     mesh = Mesh.from_files(DATA_DIR)
     bc = BoundaryConditions.from_files(DATA_DIR)
     material = Material.from_matprop_file(f"{DATA_DIR}/matprop.txt", plane_state)
